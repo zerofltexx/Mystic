@@ -1,0 +1,74 @@
+# Daily: mirror upstream's branches, then report what changed in the "Upstream watch" issue.
+# Read-only towards upstream: it only fetches, and never posts anything there.
+name: upstream
+on:
+  schedule:
+    - cron: '0 22 * * *'   # 06:00 Asia/Kuala_Lumpur
+  workflow_dispatch:
+jobs:
+  watch:
+    runs-on: docker-cli
+    steps:
+      - name: Checkout
+        run: |
+          apk add --no-cache git curl jq
+          git clone "https://ci:${{ github.token }}@git.onefifty.cc/${{ github.repository }}.git" .
+          git config user.name wanar
+          git config user.email wanarifhelmi@gmail.com
+          git show origin/local/forgejo:.forgejo/stack > /tmp/stack
+          git show origin/local/forgejo:.forgejo/prod.sh > /tmp/prod.sh
+      - name: Mirror and report
+        env:
+          TOKEN: ${{ github.token }}
+          API: https://git.onefifty.cc/api/v1/repos/${{ github.repository }}
+        run: |
+          stack() { sed -e 's/#.*//' -e 's/[[:space:]]*$//' /tmp/stack; }
+          up=$(stack | awk '$1=="upstream:"{print $2}')
+          gh=$(echo "$up" | sed -E 's#https://github.com/(.*)\.git#\1#')
+          base=$(stack | awk '$1=="base:"{print $2}')
+          r=/tmp/report.md
+          echo "_Updated by the upstream workflow on $(date -u +%F)._" > $r
+          echo "## Upstream branches" >> $r
+          for b in $(stack | awk '$1=="track:"{$1=""; print}'); do
+            old=$(git rev-parse "origin/$b")
+            git fetch -q "$up" "$b"
+            new=$(git rev-parse FETCH_HEAD)
+            if [ "$old" = "$new" ]; then
+              echo "- $b: no change" >> $r
+            elif git merge-base --is-ancestor "$old" "$new"; then
+              git push -q origin "$new:refs/heads/$b"
+              echo "- $b: **$(git rev-list --count "$old..$new") new commits**, mirrored" >> $r
+              git log --format='  - %s (%an)' "$old..$new" | head -30 >> $r
+            else
+              echo "- $b: upstream rewrote its history, **not mirrored**, needs a look" >> $r
+            fi
+          done
+          git fetch -q origin
+          echo "## Ported upstream PRs" >> $r
+          for b in $(stack | grep -E '^port/'); do
+            n=${b#port/}
+            if j=$(curl -fsS "https://api.github.com/repos/$gh/pulls/$n" 2>/dev/null); then
+              s=$(echo "$j" | jq -r '"\(.state) \(.merged) \(.updated_at[:10])"')
+            else
+              s=not-a-pr
+            fi
+            case "$s" in
+              *" true "*) echo "- $b: **merged upstream**, drop it from the stack once it is in $base" >> $r ;;
+              closed*)    echo "- $b: **closed upstream without merging**" >> $r ;;
+              not-a-pr)   echo "- $b: an upstream commit, not a PR" >> $r ;;
+              *)          echo "- $b: open, last updated ${s##* }" >> $r ;;
+            esac
+          done
+          echo "## Does prod still merge?" >> $r
+          if out=$(sh /tmp/prod.sh /tmp/stack 2>&1); then
+            echo "- yes, every branch merges onto the current $base" >> $r
+          else
+            echo "- **no**: $out" >> $r
+          fi
+          n=$(curl -fsS -H "Authorization: token $TOKEN" "$API/issues?state=open&type=issues&limit=50" | jq -r '[.[] | select(.title=="Upstream watch")][0].number // empty')
+          if [ -n "$n" ]; then
+            jq -Rs '{body: .}' < $r | curl -fsS -X PATCH -H "Authorization: token $TOKEN" -H 'Content-Type: application/json' -d @- "$API/issues/$n" > /dev/null
+          else
+            jq -Rs '{title: "Upstream watch", body: .}' < $r | curl -fsS -X POST -H "Authorization: token $TOKEN" -H 'Content-Type: application/json' -d @- "$API/issues" > /dev/null
+          fi
+          cat $r

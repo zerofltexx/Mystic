@@ -1,0 +1,20 @@
+# Rebuild prod from .forgejo/stack and push it. Manual on purpose: production changes only
+# when you run it. Forgejo has no macOS runner, so Mystic is built on GitHub: push prod to the
+# zerofltexx fork and .github/workflows/tvos.yml builds it there.
+name: prod
+on:
+  workflow_dispatch:
+jobs:
+  prod:
+    runs-on: docker-cli
+    steps:
+      - name: Checkout
+        run: |
+          apk add --no-cache git
+          git clone "https://ci:${{ github.token }}@git.onefifty.cc/${{ github.repository }}.git" .
+          git config user.name wanar
+          git config user.email wanarifhelmi@gmail.com
+          git show origin/local/forgejo:.forgejo/stack > /tmp/stack
+          git show origin/local/forgejo:.forgejo/prod.sh > /tmp/prod.sh
+      - name: Assemble prod
+        run: sh /tmp/prod.sh /tmp/stack && git push --force origin prod && git log -1 --format='prod is now %h'
