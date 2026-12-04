@@ -82,7 +82,12 @@ enum AudioSessionPolicy {
         let wantsMicrophone=lock.withLock { microphone }
         let session=AVAudioSession.sharedInstance()
         if wantsMicrophone {
+            #if os(tvOS)
+            // An Apple TV has no earpiece to keep the stream away from, and no .defaultToSpeaker.
+            try session.setCategory(.playAndRecord,mode:.default,options:[.allowBluetoothA2DP])
+            #else
             try session.setCategory(.playAndRecord,mode:.default,options:[.defaultToSpeaker,.allowBluetoothA2DP])
+            #endif
         } else {
             try session.setCategory(.playback,mode:.default,options:[])
         }

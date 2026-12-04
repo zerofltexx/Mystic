@@ -10,6 +10,8 @@ let engineLibraryPath = "\(packageRoot)/engine/target/release"
 // iPhone and iPad builds link the archive scripts/build-engine-ios.sh makes. Device only for now:
 // SwiftPM cannot tell a simulator build apart here, which needs an XCFramework later.
 let iosEngineLibraryPath = "\(packageRoot)/engine/target/aarch64-apple-ios/release"
+// Apple TV builds link the archive scripts/build-engine-tvos.sh makes, device only as on iOS.
+let tvosEngineLibraryPath = "\(packageRoot)/engine/target/aarch64-apple-tvos/release"
 
 // Apple framework targets are intentionally absent from Linux package graphs.
 #if os(macOS)
@@ -39,6 +41,8 @@ let package = Package(
         // Groundwork: MysticCore, MysticKit and MysticStream build for iOS; there is no iOS app
         // yet, and MysticDesktop stays AppKit.
         .iOS("27.0"),
+        // Same groundwork for Apple TV: the same three modules build for tvOS, with no app yet.
+        .tvOS("27.0"),
     ],
     products: [
         .library(name: "MysticCore", targets: ["MysticCore"]),
@@ -71,6 +75,7 @@ let package = Package(
             linkerSettings: [
                 .unsafeFlags(["-L\(engineLibraryPath)", "-lmystic_ffi"], .when(platforms: [.macOS, .linux])),
                 .unsafeFlags(["-L\(iosEngineLibraryPath)", "-lmystic_ffi"], .when(platforms: [.iOS])),
+                .unsafeFlags(["-L\(tvosEngineLibraryPath)", "-lmystic_ffi"], .when(platforms: [.tvOS])),
                 .unsafeFlags(["-ldl"], .when(platforms: [.linux])),
             ]
         ),

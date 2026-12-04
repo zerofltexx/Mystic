@@ -323,11 +323,15 @@ final class MetalPresentationReceiver: PresentationReceiver {
             CATransaction.begin();CATransaction.setDisableActions(true)
             layer.pixelFormat=format.pixelFormat
             layer.colorspace=CGColorSpace(name:format.colorSpaceName)
+            // tvOS has no EDR on the layer: an Apple TV puts the TV itself into HDR, through the
+            // display criteria the app asks for.
+            #if !os(tvOS)
             switch format.transfer {
             case .sdr: layer.edrMetadata=nil;layer.wantsExtendedDynamicRangeContent=false
             case .hlg: layer.edrMetadata = .hlg;layer.wantsExtendedDynamicRangeContent=true
             case .pq: layer.edrMetadata=nil;layer.wantsExtendedDynamicRangeContent=true
             }
+            #endif
             CATransaction.commit()
         }
     }

@@ -100,6 +100,12 @@ There is no iOS app yet. `MysticCore`, `MysticKit` and `MysticStream` build for 
 linking the engine that `bash scripts/build-engine-ios.sh` builds for devices (no simulator yet).
 `MysticDesktop` is the Mac's AppKit app.
 
+### Apple TV (groundwork)
+
+There is no Apple TV app yet either. The same three modules build for tvOS, linking the engine that
+`bash scripts/build-engine-tvos.sh` builds for devices. Rust has no prebuilt standard library for
+tvOS, so that script uses nightly Rust to build one; rustup installs it the first time.
+
 ### Run the tests
 
 ```sh
