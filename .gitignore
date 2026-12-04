@@ -8,3 +8,7 @@ xcuserdata/
 # Rust
 engine/target/
 engine/Cargo.lock.bak
+
+# Apple TV, iPhone and iPad apps: XcodeGen output
+Apps/Mystic/MysticApps.xcodeproj/
+Apps/Mystic/*.plist

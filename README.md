@@ -96,15 +96,27 @@ ad-hoc build. The build is optimized; pass `debug` for one to step through in a 
 
 ### iOS (groundwork)
 
-There is no iOS app yet. `MysticCore`, `MysticKit` and `MysticStream` build for iPhone and iPad,
+`MysticCore`, `MysticKit` and `MysticStream` build for iPhone and iPad,
 linking the engine that `bash scripts/build-engine-ios.sh` builds for devices (no simulator yet).
 `MysticDesktop` is the Mac's AppKit app.
 
 ### Apple TV (groundwork)
 
-There is no Apple TV app yet either. The same three modules build for tvOS, linking the engine that
+The same three modules build for tvOS, linking the engine that
 `bash scripts/build-engine-tvos.sh` builds for devices. Rust has no prebuilt standard library for
 tvOS, so that script uses nightly Rust to build one; rustup installs it the first time.
+
+`Apps/Mystic` holds first apps on top of them, for Apple TV (`MysticTV`) and for iPhone and iPad
+(`MysticMobile`): they find PCs on the network (or take an address), pair with a PIN and stream an
+app at the display's resolution and refresh rate, or the resolution, frame rate, bitrate and codec
+chosen in Settings, in SDR. They compile the Mac app's stream, controller, saved-PC and discovery
+files in place, so the stream itself is the same code. `bash scripts/build-apple-app.sh tvos` (or
+`ios`) builds an unsigned IPA (with [XcodeGen](https://github.com/yonaskolb/XcodeGen)) for a
+sideloading tool to sign and install.
+
+They keep a PC by its address, since a `.local` name can stop resolving on Apple TV between two
+steps of pairing. Their session log, with timestamps, goes to the PC on UDP port 5514 while
+Settings allows it, so it can be read there (`nc -klu 5514`) with the TV out of view.
 
 ### Run the tests
 
