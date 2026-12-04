@@ -1,0 +1,99 @@
+# The Apple TV app (MysticTV) and the iPhone and iPad app (MysticMobile). XcodeGen makes
+# MysticApps.xcodeproj from this file (`xcodegen generate` here); scripts/build-apple-app.sh does
+# that and builds an unsigned IPA.
+# Both link the package's MysticCore, MysticKit and MysticStream, and compile the Mac app's
+# stream, controller, saved-PC and discovery files in place, since they use no AppKit: a stream
+# runs the same code everywhere. Only the screens in Sources/ are these apps' own.
+name: MysticApps
+options:
+  deploymentTarget:
+    tvOS: "27.0"
+    iOS: "27.0"
+packages:
+  Mystic:
+    path: ../..
+settingGroups:
+  app:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # The commit the build came from; scripts/build-apple-app.sh sets it, the log and Settings show it.
+    MYSTIC_BUILD: dev
+    SWIFT_VERSION: "6.0"
+targetTemplates:
+  App:
+    type: application
+    scheme: {}
+    sources:
+      - Sources
+      - path: ../../Sources/MysticDesktop/StreamSession.swift
+      - path: ../../Sources/MysticDesktop/StreamControllers.swift
+      - path: ../../Sources/MysticDesktop/ControllerActor.swift
+      - path: ../../Sources/MysticDesktop/ControllerExtras.swift
+      - path: ../../Sources/MysticDesktop/ControllerHaptics.swift
+      - path: ../../Sources/MysticDesktop/CredentialsVault.swift
+      - path: ../../Sources/MysticDesktop/SavedHosts.swift
+      - path: ../../Sources/MysticDesktop/HostDiscovery.swift
+    dependencies:
+      - package: Mystic
+        product: MysticCore
+      - package: Mystic
+        product: MysticKit
+      - package: Mystic
+        product: MysticStream
+targets:
+  MysticTV:
+    templates: [App]
+    platform: tvOS
+    info:
+      path: MysticTV-Info.plist
+      properties:
+        CFBundleDisplayName: Mystic
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        MysticBuild: $(MYSTIC_BUILD)
+        UIRequiredDeviceCapabilities: [arm64]
+        UIUserInterfaceStyle: Dark
+        NSLocalNetworkUsageDescription: Mystic finds and connects to your gaming PC on the local network.
+        # HostDiscovery browses for GameStream hosts, which Sunshine and Wolf announce.
+        NSBonjourServices: [_nvstream._tcp]
+        # Controllers drive the menus, and the stream takes them over (StreamViewController).
+        GCSupportsControllerUserInteraction: true
+        GCSupportedGameControllers:
+          - ProfileName: ExtendedGamepad
+    settings:
+      groups: [app]
+      base:
+        PRODUCT_NAME: MysticTV
+        PRODUCT_BUNDLE_IDENTIFIER: com.mystic.streaming.tv
+        TARGETED_DEVICE_FAMILY: "3"
+  MysticMobile:
+    templates: [App]
+    platform: iOS
+    info:
+      path: MysticMobile-Info.plist
+      properties:
+        CFBundleDisplayName: Mystic
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        MysticBuild: $(MYSTIC_BUILD)
+        UIRequiredDeviceCapabilities: [arm64]
+        UIUserInterfaceStyle: Dark
+        # Without a launch screen iOS shows the app letterboxed, not full screen.
+        UILaunchScreen: {}
+        # A stream is landscape; full screen keeps iPad multitasking from resizing it.
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # ProMotion iPhones stay at 60 Hz for apps without this.
+        CADisableMinimumFrameDurationOnPhone: true
+        NSLocalNetworkUsageDescription: Mystic finds and connects to your gaming PC on the local network.
+        NSBonjourServices: [_nvstream._tcp]
+        GCSupportsControllerUserInteraction: true
+        GCSupportedGameControllers:
+          - ProfileName: ExtendedGamepad
+    settings:
+      groups: [app]
+      base:
+        PRODUCT_NAME: MysticMobile
+        PRODUCT_BUNDLE_IDENTIFIER: com.mystic.streaming.mobile
+        TARGETED_DEVICE_FAMILY: "1,2"
