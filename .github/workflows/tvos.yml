@@ -1,0 +1,77 @@
+# Apple builds: the engine for tvOS, the Swift modules that link it, then the Apple TV app and the
+# iPhone and iPad app as unsigned IPAs (artifacts MysticTV-unsigned-ipa, MysticMobile-unsigned-ipa)
+# for a sideloading tool to sign and install.
+# Not for upstream (it lives on local/forgejo): Forgejo has no macOS runner, so prod is pushed
+# to the zerofltexx GitHub fork and built here. Forgejo ignores .github/ while .forgejo/workflows exists.
+name: tvOS
+on:
+  push:
+    branches: [prod]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tvos:
+    # Same image as release.yml: Mystic needs the Xcode 27 SDKs.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+    steps:
+      - uses: actions/checkout@v5
+      - name: tvOS SDK
+        run: xcodebuild -downloadPlatform tvOS
+      - name: Engine for tvOS
+        run: bash scripts/build-engine-tvos.sh
+      # Runs even when the engine fails: building the library modules doesn't link the engine,
+      # so one run answers both questions.
+      - name: Swift modules for tvOS
+        if: always()
+        run: |
+          mkdir -p logs
+          for scheme in MysticCore MysticKit MysticStream; do
+            status=0
+            xcodebuild -scheme "$scheme" -destination 'generic/platform=tvOS' build > "logs/$scheme.log" 2>&1 || status=$?
+            # Every compiler error, not just the end of the log, which is mostly command lines.
+            grep -E ': error: |\*\* BUILD' "logs/$scheme.log" | sed -E "s#^$PWD/##" | sort -u | head -n 80
+            [ "$status" = 0 ] || { echo "::error::$scheme does not build for tvOS"; failed=1; }
+          done
+          exit "${failed:-0}"
+      - name: Apple TV app
+        run: |
+          brew install xcodegen >/dev/null
+          status=0
+          bash scripts/build-apple-app.sh tvos > logs/MysticTV.log 2>&1 || status=$?
+          grep -E ': error: |\*\* BUILD|unsigned.ipa' logs/MysticTV.log | sed -E "s#^$PWD/##" | sort -u | head -n 80
+          [ "$status" = 0 ] || { echo "::error::The Apple TV app does not build"; exit 1; }
+      # Runs even when the Apple TV app fails, so one run reports both.
+      - name: iPhone and iPad app
+        if: always()
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen >/dev/null
+          xcodebuild -downloadPlatform iOS > /dev/null
+          status=0
+          bash scripts/build-apple-app.sh ios > logs/MysticMobile.log 2>&1 || status=$?
+          grep -E ': error: |\*\* BUILD|unsigned.ipa' logs/MysticMobile.log | sed -E "s#^$PWD/##" | sort -u | head -n 80
+          [ "$status" = 0 ] || { echo "::error::The iPhone and iPad app does not build"; exit 1; }
+      - name: Keep the Apple TV IPA
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: MysticTV-unsigned-ipa
+          path: .build/MysticTV-unsigned.ipa
+          if-no-files-found: warn
+      - name: Keep the iPhone and iPad IPA
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: MysticMobile-unsigned-ipa
+          path: .build/MysticMobile-unsigned.ipa
+          if-no-files-found: warn
+      - name: Keep the build logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tvos-build-logs
+          path: logs/
+          if-no-files-found: ignore

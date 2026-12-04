@@ -1,0 +1,17 @@
+# prod = upstream's base branch + these branches, merged in this order.
+# Edit this file on local/forgejo, then run the "prod" workflow.
+#
+#   base      the upstream branch prod starts from
+#   upstream  where the tracked branches are mirrored from
+#   track     upstream branches mirrored into this repo, never committed to
+#   target    the branch upstream PRs go to (rebase a fix/feat branch onto it before submitting)
+#
+# One branch per line. A branch stacked on another goes after it.
+base: main
+upstream: https://github.com/neer2005/Mystic.git
+track: main
+target: main
+
+local/forgejo
+feat/tvos-engine                       # the engine and the Swift modules build for Apple TV (aarch64-apple-tvos), like the iOS groundwork
+feat/apple-apps                        # first Apple TV (MysticTV) and iPhone/iPad (MysticMobile) apps in Apps/Mystic: discovery, PIN pairing, apps, settings, stream; stacked on feat/tvos-engine
